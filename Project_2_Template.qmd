@@ -1,0 +1,57 @@
+---
+title: "Project 2"
+format: pdf
+author: "Group Members: [Name 1] & [Name 2]"
+---
+
+
+```{r setup}
+#| message: false
+#| warning: false
+#| include: false
+library(tidyverse)
+
+
+# install and load more packages if required
+# install.packages("package_name")
+# library(package_name)
+
+```
+
+### ---------------------------------------------------------------------------
+# Accessing data
+
+
+
+
+### ---------------------------------------------------------------------------
+# Designing the database
+
+
+
+
+### ---------------------------------------------------------------------------
+# Querying data using SQL
+
+
+
+
+### ---------------------------------------------------------------------------
+# Creating data visualizations
+
+
+
+
+### ---------------------------------------------------------------------------
+
+# Sources
+
+* web link/document title/LLM prompt
+
+* web link/document title/LLM prompt
+
+* web link/document title/LLM prompt
+
+* add more if needed
+
+### ---------------------------------------------------------------------------

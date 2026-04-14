@@ -1,0 +1,36 @@
+---
+title: "AI-Collaboration Log: Project 2"
+author: "Your name"
+format: pdf
+---
+
+## Overview
+
+In this course, we will treat AI as a collaborator, not a substitute for thought. This document serves as a log for your collaboration with AI tools (e.g., ChatGPT, Gemini, Claude, etc.) during Project 2. Please be specific in your descriptions. **Failure to document AI usage or representing AI-generated work as entirely your own will be considered an honor code violation.**
+
+
+**Mention the AI tool(s) you used:**
+
+
+
+## 1. Idea Generation
+
+**Describe how you used AI to brainstorm your topic, find potential datasets, or refine your research questions. What were some typical prompts that you used? How did the AI's output influence your project?**
+
+
+
+
+
+## 2. Code Generation (SQL & R)
+
+**Describe how AI assisted in writing, debugging, or optimizing your code. How did you verify and correct AI-generated code? Did the AI provide any incorrect or "hallucinated" code? What did you think were some benefits of AI-assisted coding for this project? What were some challenges?**
+
+
+
+
+
+
+## 3. Final Reflection
+
+**In separate paragraphs, reflect on (1) how the use of AI changed your learning process for this project, and (2) your overall experience with this project (challenges/achievements/skills you learned, etc.). **
+
