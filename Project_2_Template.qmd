@@ -22,6 +22,8 @@ library(tidyverse)
 # Accessing data
 I love sara, she is so cute, mwahhhhh. 
 
+the following code chunk is my contribution
+
 
 
 ### ---------------------------------------------------------------------------
