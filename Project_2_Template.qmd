@@ -1,10 +1,17 @@
 ---
 title: "Project 2"
 format: pdf
-author: "Group Members: [Name 1] & [Name 2]"
+author: "Group Members: Tasnim  & Tahana"
 ---
 
+# Project Overview
 
+This project investigates global billionaire wealth using a relational database
+built in DuckDB. We explore three core questions:
+
+1. Which countries produce the most billionaires — and does national GDP explain it?
+2. Does wealth origin (self-made vs. inherited) vary by region and industry?
+3. How do gender and age differ between self-made and inherited billionaires?
 ```{r setup}
 #| message: false
 #| warning: false
@@ -15,16 +22,98 @@ library(tidyverse)
 # install and load more packages if required
 # install.packages("package_name")
 # library(package_name)
-
+#install.packages("tidyr")
+library(duckdb)   
+library(dplyr)    
+library(ggplot2)  
+library(DBI)  
 ```
 
 ### ---------------------------------------------------------------------------
 # Accessing data
-I love sara, she is so cute, mwahhhhh. 
-
-the following code chunk is my contribution
 
 
+```{r}
+con <- dbConnect(duckdb::duckdb(), dbdir = "billionaires_db.duckdb")
+```
+]
+
+```{r}
+billionaires_raw <- read.csv("billionaires.csv")
+forbes_2023_raw  <- read.csv("Billionaires Statistics Dataset.csv")
+countries   <- read.csv("Countries.csv")
+```
+
+```{r}
+billionaires <- billionaires_raw |>
+  select(
+    name,
+    rank,
+    year,
+    company_name         = company.name,
+    sector               = company.sector,
+    company_relationship = company.relationship,
+    company_type         = company.type,
+    age                  = demographics.age,
+    gender               = demographics.gender,
+    country              = location.citizenship,
+    region               = location.region,
+    country_gdp          = location.gdp,
+    worth_billions       = wealth.worth.in.billions,
+    inherited            = wealth.how.inherited,
+    industry             = wealth.how.industry,
+    was_founder          = wealth.how.was.founder,
+    wealth_category      = wealth.how.category,
+    from_emerging_market = wealth.how.from.emerging
+  )
+forbes_2023 <- forbes_2023_raw |>
+  select(
+    rank,
+    name                = personName,
+    worth_billions_2023 = finalWorth,
+    industry            = category,
+    country,
+    city,
+    wealth_source       = source,
+    industries,
+    self_made           = selfMade,
+    gender,
+    age,
+    citizenship_country = countryOfCitizenship
+  )
+```
+
+
+
+```{r}
+dbWriteTable(con, "billionaires", billionaires, overwrite = TRUE)
+dbWriteTable(con, "forbes_2023",  forbes_2023,  overwrite = TRUE)
+dbWriteTable(con, "countries",    countries,    overwrite = TRUE)
+```
+
+```{r}
+dbListTables(con)
+```
+
+```{r}
+dbGetQuery(con, "
+  SELECT 'billionaires' AS table_name, COUNT(*) AS row_count FROM billionaires
+  UNION ALL
+  SELECT 'forbes_2023'  AS table_name, COUNT(*) AS row_count FROM forbes_2023
+  UNION ALL
+  SELECT 'countries'    AS table_name, COUNT(*) AS row_count FROM countries
+")
+```
+
+```{r}
+dbGetQuery(con, "SELECT * FROM billionaires LIMIT 5")
+dbGetQuery(con, "SELECT * FROM forbes_2023  LIMIT 5")
+dbGetQuery(con, "SELECT * FROM countries    LIMIT 5")
+```
+
+```{r}
+dbDisconnect(con, shutdown = TRUE)
+```
 
 ### ---------------------------------------------------------------------------
 # Designing the database
