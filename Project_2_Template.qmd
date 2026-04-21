@@ -175,7 +175,66 @@ query2 <- dbGetQuery(con, "
 query2
 ```
 
+## Query 5 — Gender Gap in Billionaire Wealth
 
+This query compares male vs. female billionaires across three dimensions:
+how many there are, how much they are worth on average, and what share of
+total billionaire wealth each gender controls. The wealth share column
+reveals the true scale of the gender gap beyond just headcount.
+
+```{r}
+query5 <- dbGetQuery(con, "
+  SELECT
+    gender,
+    COUNT(*)                                          AS billionaire_count,
+    ROUND(AVG(worth_billions), 2)                     AS avg_worth_billions,
+    ROUND(SUM(worth_billions), 1)                     AS total_worth_billions,
+    ROUND(
+      SUM(worth_billions) * 100.0 / SUM(SUM(worth_billions)) OVER (),
+      2
+    )                                                 AS pct_of_total_wealth,
+    ROUND(
+      COUNT(*) * 100.0 / SUM(COUNT(*)) OVER (),
+      2
+    )                                                 AS pct_of_total_count
+  FROM billionaires
+  WHERE gender IS NOT NULL
+    AND gender != ''
+  GROUP BY gender
+  ORDER BY billionaire_count DESC
+")
+
+query5
+```
+
+## Query 6 — Does Inheritance Affect When You Become a Billionaire?
+This query compares the average and median age of billionaires who inherited
+their wealth versus those who built it themselves. We use a CASE statement to
+simplify the `inherited` column (which has multiple values like "father",
+"spouse", "3rd generation") into a clean binary: inherited vs. self-made.
+```{r}
+query6 <- dbGetQuery(con, "
+  SELECT
+    CASE
+      WHEN inherited = 'not inherited' THEN 'self-made'
+      ELSE 'inherited'
+    END                                               AS wealth_origin,
+    inherited                                         AS inherited_detail,
+    COUNT(*)                                          AS billionaire_count,
+    ROUND(AVG(age), 1)                                AS avg_age,
+    ROUND(MIN(age), 0)                                AS youngest,
+    ROUND(MAX(age), 0)                                AS oldest,
+    ROUND(AVG(worth_billions), 2)                     AS avg_worth_billions
+  FROM billionaires
+  WHERE age  > 0
+    AND inherited IS NOT NULL
+    AND inherited != ''
+  GROUP BY wealth_origin, inherited_detail
+  ORDER BY wealth_origin, billionaire_count DESC
+")
+
+query6
+```
 
 ### ---------------------------------------------------------------------------
 # Creating data visualizations
