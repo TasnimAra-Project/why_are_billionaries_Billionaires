@@ -122,6 +122,56 @@ dbDisconnect(con, shutdown = TRUE)
 ### ---------------------------------------------------------------------------
 # Querying data using SQL
 
+## Query 1 — Which Countries Produce the Most Billionaires?
+This query counts how many billionaires each country has produced across all
+years in the dataset, then ranks them from highest to lowest. We use RANK()
+as a window function to assign a rank based on billionaire count.
+```{r}
+query1 <- dbGetQuery(con, "
+  SELECT
+    country,
+    COUNT(*)                                    AS billionaire_count,
+    ROUND(SUM(worth_billions), 1)               AS total_worth_billions,
+    ROUND(AVG(worth_billions), 2)               AS avg_worth_billions,
+    RANK() OVER (ORDER BY COUNT(*) DESC)        AS country_rank
+  FROM billionaires
+  WHERE country IS NOT NULL
+    AND country != ''
+  GROUP BY country
+  ORDER BY billionaire_count DESC
+  LIMIT 20
+")
+query1
+```
+
+## Query 2 — Self-Made vs. Inherited Wealth by Region
+This query breaks down billionaires by whether their wealth was inherited or
+self-made, grouped by world region. We calculate the average net worth and
+total count for each combination to see which regions produce more
+inherited vs. entrepreneurial wealth.
+
+```{r}
+query2 <- dbGetQuery(con, "
+  SELECT
+    region,
+    inherited,
+    COUNT(*)                              AS billionaire_count,
+    ROUND(AVG(worth_billions), 2)         AS avg_worth_billions,
+    ROUND(SUM(worth_billions), 1)         AS total_worth_billions,
+    ROUND(
+      COUNT(*) * 100.0 / SUM(COUNT(*)) OVER (PARTITION BY region),
+      1
+    )                                     AS pct_of_region
+  FROM billionaires
+  WHERE region   IS NOT NULL
+    AND inherited IS NOT NULL
+    AND inherited != ''
+  GROUP BY region, inherited
+  ORDER BY region, billionaire_count DESC
+")
+
+query2
+```
 
 
 
