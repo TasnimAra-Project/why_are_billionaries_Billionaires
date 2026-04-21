@@ -20,20 +20,155 @@ library(tidyverse)
 
 ### ---------------------------------------------------------------------------
 # Accessing data
-I love sara, she is so cute, mwahhhhh. 
+```{r}
+library(duckdb)   
+library(dplyr)    
+library(ggplot2)  
+library(DBI)
+```
+ 
+```{r}
+con <- dbConnect(duckdb::duckdb(), dbdir = "billionaires_db.duckdb")
+```
 
+```{r}
+billionaires_raw <- read.csv("billionaires.csv")
+forbes_2023_raw  <- read.csv("Billionaires Statistics Dataset.csv")
+countries   <- read.csv("Countries.csv")
+```
 
 
 ### ---------------------------------------------------------------------------
 # Designing the database
 
+```{r}
+billionaires <- billionaires_raw |>
+  select(
+    name,
+    rank,
+    year,
+    company_name         = company.name,
+    sector               = company.sector,
+    company_relationship = company.relationship,
+    company_type         = company.type,
+    age                  = demographics.age,
+    gender               = demographics.gender,
+    country              = location.citizenship,
+    region               = location.region,
+    country_gdp          = location.gdp,
+    worth_billions       = wealth.worth.in.billions,
+    inherited            = wealth.how.inherited,
+    industry             = wealth.how.industry,
+    was_founder          = wealth.how.was.founder,
+    wealth_category      = wealth.how.category,
+    from_emerging_market = wealth.how.from.emerging
+  )
+forbes_2023 <- forbes_2023_raw |>
+  select(
+    rank,
+    name                = personName,
+    worth_billions_2023 = finalWorth,
+    industry            = category,
+    country,
+    city,
+    wealth_source       = source,
+    industries,
+    self_made           = selfMade,
+    gender,
+    age,
+    citizenship_country = countryOfCitizenship
+  )
+```
 
+```{r}
+dbWriteTable(con, "billionaires", billionaires, overwrite = TRUE)
+dbWriteTable(con, "forbes_2023",  forbes_2023,  overwrite = TRUE)
+dbWriteTable(con, "countries",    countries,    overwrite = TRUE)
+```
 
+```{r}
+dbListTables(con)
+```
+
+```{r}
+dbGetQuery(con, "
+  SELECT 'billionaires' AS table_name, COUNT(*) AS row_count FROM billionaires
+  UNION ALL
+  SELECT 'forbes_2023'  AS table_name, COUNT(*) AS row_count FROM forbes_2023
+  UNION ALL
+  SELECT 'countries'    AS table_name, COUNT(*) AS row_count FROM countries
+")
+```
+
+```{r}
+dbGetQuery(con, "SELECT * FROM billionaires LIMIT 5")
+dbGetQuery(con, "SELECT * FROM forbes_2023  LIMIT 5")
+dbGetQuery(con, "SELECT * FROM countries    LIMIT 5")
+```
+
+```{r}
+dbDisconnect(con, shutdown = TRUE)
+```
 
 ### ---------------------------------------------------------------------------
 # Querying data using SQL
 
+## Query 3 — Top 5 Industries by Total Billionaire Wealth
+This query identifies which industries have generated the most total billionaire
+wealth across the dataset. We use SUM to aggregate worth, then filter to the
+top 5 using LIMIT. We also include average worth and count to show whether
+an industry is dominant because of many billionaires or a few ultra-wealthy ones.
 
+```{r}
+query3 <- dbGetQuery(con, "
+  SELECT
+    industry,
+    COUNT(*)                              AS billionaire_count,
+    ROUND(SUM(worth_billions), 1)         AS total_worth_billions,
+    ROUND(AVG(worth_billions), 2)         AS avg_worth_billions,
+    ROUND(MAX(worth_billions), 2)         AS max_worth_billions
+  FROM billionaires
+  WHERE industry IS NOT NULL
+    AND industry != ''
+    AND industry != 'umbrella'
+  GROUP BY industry
+  ORDER BY total_worth_billions DESC
+  LIMIT 5
+")
+
+query3
+```
+
+## Query 4 — JOIN: Does a Country's GDP Predict Its Billionaire Count?
+This is our JOIN query. We join the `billionaires` table with the `countries`
+lookup table on the country name to bring in GDP per capita and continent.
+This lets us ask: do wealthier countries (by GDP per capita) produce more
+billionaires, or is raw economic size what matters?
+```{r}
+query4 <- dbGetQuery(con, "
+  SELECT
+    b.country,
+    c.continent,
+    c.region,
+    c.gdp_per_capita,
+    COUNT(b.name)                         AS billionaire_count,
+    ROUND(SUM(b.worth_billions), 1)       AS total_worth_billions,
+    ROUND(AVG(b.worth_billions), 2)       AS avg_worth_billions,
+    ROUND(
+      COUNT(b.name) * 1.0 / (c.gdp_per_capita / 1000),
+      4
+    )                                     AS billionaires_per_1k_gdp
+  FROM billionaires b
+  LEFT JOIN countries c
+    ON LOWER(TRIM(b.country)) = LOWER(TRIM(c.country))
+  WHERE c.gdp_per_capita IS NOT NULL
+    AND b.country IS NOT NULL
+  GROUP BY b.country, c.continent, c.region, c.gdp_per_capita
+  ORDER BY billionaire_count DESC
+  LIMIT 25
+")
+query4
+```
 
 
 ### ---------------------------------------------------------------------------
