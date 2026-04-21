@@ -236,7 +236,7 @@ query6 <- dbGetQuery(con, "
 query6
 ```
 
-
+so this is how it is happening
 ### ---------------------------------------------------------------------------
 # Creating data visualizations
 
