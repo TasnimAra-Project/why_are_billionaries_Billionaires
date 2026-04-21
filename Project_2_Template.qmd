@@ -231,7 +231,64 @@ query4 <- dbGetQuery(con, "
 query4
 ```
 
+## Query 7 — How Has the Number of Billionaires Changed Over Time?
 
+This query tracks billionaire count and total wealth year by year, revealing
+how the billionaire class has grown (or contracted) across different economic
+eras. We also calculate year-over-year growth using LAG() to compare each
+year to the previous one.
+```{r}
+query7 <- dbGetQuery(con, "
+  SELECT
+    year,
+    COUNT(*)                                          AS billionaire_count,
+    ROUND(SUM(worth_billions), 1)                     AS total_worth_billions,
+    ROUND(AVG(worth_billions), 2)                     AS avg_worth_billions,
+    COUNT(*) - LAG(COUNT(*)) OVER (ORDER BY year)     AS yoy_count_change,
+    ROUND(
+      (COUNT(*) - LAG(COUNT(*)) OVER (ORDER BY year))
+      * 100.0 / LAG(COUNT(*)) OVER (ORDER BY year),
+      1
+    )                                                 AS yoy_pct_change
+  FROM billionaires
+  WHERE year IS NOT NULL
+  GROUP BY year
+  ORDER BY year ASC
+")
+
+query7
+```
+
+## Query 8 — JOIN: High GDP Countries With Surprisingly Few Billionaires
+
+This is our second JOIN query. We join `billionaires` with `countries` to find
+nations that are economically wealthy (high GDP per capita) but have produced
+very few billionaires. These are the "underperformers" — countries where
+national wealth has not translated into extreme individual wealth concentration.
+We define high GDP as above $25,000 per capita and few billionaires as fewer
+than 10 across all years.
+
+```{r}
+query8 <- dbGetQuery(con, "
+  SELECT
+    c.country,
+    c.continent,
+    c.region,
+    c.gdp_per_capita,
+    COUNT(b.name)                                     AS billionaire_count,
+    ROUND(SUM(b.worth_billions), 1)                   AS total_worth_billions,
+    ROUND(AVG(b.worth_billions), 2)                   AS avg_worth_billions
+  FROM countries c
+  LEFT JOIN billionaires b
+    ON LOWER(TRIM(c.country)) = LOWER(TRIM(b.country))
+  GROUP BY c.country, c.continent, c.region, c.gdp_per_capita
+  HAVING c.gdp_per_capita > 25000
+     AND COUNT(b.name) < 10
+  ORDER BY c.gdp_per_capita DESC
+")
+
+query8
+```
 ### ---------------------------------------------------------------------------
 # Creating data visualizations
 
