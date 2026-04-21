@@ -199,7 +199,7 @@ query3 <- dbGetQuery(con, "
 ")
 
 query3
-
+```
 ## Query 4 — JOIN: Does a Country's GDP Predict Its Billionaire Count?
 This is our JOIN query. We join the `billionaires` table with the `countries`
 lookup table on the country name to bring in GDP per capita and continent.
