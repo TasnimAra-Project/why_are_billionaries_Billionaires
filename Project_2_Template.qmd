@@ -199,7 +199,7 @@ query3 <- dbGetQuery(con, "
 ")
 
 query3
-
+```
 ## Query 4 — JOIN: Does a Country's GDP Predict Its Billionaire Count?
 This is our JOIN query. We join the `billionaires` table with the `countries`
 lookup table on the country name to bring in GDP per capita and continent.
@@ -231,6 +231,66 @@ query4 <- dbGetQuery(con, "
 query4
 ```
 
+## Query 5 — Gender Gap in Billionaire Wealth
+
+This query compares male vs. female billionaires across three dimensions:
+how many there are, how much they are worth on average, and what share of
+total billionaire wealth each gender controls. The wealth share column
+reveals the true scale of the gender gap beyond just headcount.
+
+```{r}
+query5 <- dbGetQuery(con, "
+  SELECT
+    gender,
+    COUNT(*)                                          AS billionaire_count,
+    ROUND(AVG(worth_billions), 2)                     AS avg_worth_billions,
+    ROUND(SUM(worth_billions), 1)                     AS total_worth_billions,
+    ROUND(
+      SUM(worth_billions) * 100.0 / SUM(SUM(worth_billions)) OVER (),
+      2
+    )                                                 AS pct_of_total_wealth,
+    ROUND(
+      COUNT(*) * 100.0 / SUM(COUNT(*)) OVER (),
+      2
+    )                                                 AS pct_of_total_count
+  FROM billionaires
+  WHERE gender IS NOT NULL
+    AND gender != ''
+  GROUP BY gender
+  ORDER BY billionaire_count DESC
+")
+
+query5
+```
+
+## Query 6 — Does Inheritance Affect When You Become a Billionaire?
+This query compares the average and median age of billionaires who inherited
+their wealth versus those who built it themselves. We use a CASE statement to
+simplify the `inherited` column (which has multiple values like "father",
+"spouse", "3rd generation") into a clean binary: inherited vs. self-made.
+```{r}
+query6 <- dbGetQuery(con, "
+  SELECT
+    CASE
+      WHEN inherited = 'not inherited' THEN 'self-made'
+      ELSE 'inherited'
+    END                                               AS wealth_origin,
+    inherited                                         AS inherited_detail,
+    COUNT(*)                                          AS billionaire_count,
+    ROUND(AVG(age), 1)                                AS avg_age,
+    ROUND(MIN(age), 0)                                AS youngest,
+    ROUND(MAX(age), 0)                                AS oldest,
+    ROUND(AVG(worth_billions), 2)                     AS avg_worth_billions
+  FROM billionaires
+  WHERE age  > 0
+    AND inherited IS NOT NULL
+    AND inherited != ''
+  GROUP BY wealth_origin, inherited_detail
+  ORDER BY wealth_origin, billionaire_count DESC
+")
+
+query6
+```
 ## Query 7 — How Has the Number of Billionaires Changed Over Time?
 
 This query tracks billionaire count and total wealth year by year, revealing
@@ -289,8 +349,80 @@ query8 <- dbGetQuery(con, "
 
 query8
 ```
+
+
+
+
+
 ### ---------------------------------------------------------------------------
 # Creating data visualizations
+
+
+
+
+## Visualization 1  — World Choropleth: Billionaires Per Country
+```{r}
+v1_data <- dbGetQuery(con, "
+  SELECT
+    country,
+    COUNT(*) AS billionaire_count
+  FROM billionaires
+  WHERE country IS NOT NULL AND country != ''
+  GROUP BY country
+  ORDER BY billionaire_count DESC
+")
+
+world_map <- map_data("world") |>
+  mutate(region = case_when(
+    region == "USA"            ~ "United States",
+    region == "UK"             ~ "United Kingdom",
+    region == "South Korea"    ~ "South Korea",
+    region == "Czech Republic" ~ "Czech Republic",
+    region == "Russia"         ~ "Russia",
+    TRUE                       ~ region
+  ))
+
+map_data_joined <- world_map |>
+  left_join(v1_data, by = c("region" = "country"))
+
+ggplot(map_data_joined, aes(x = long, y = lat, group = group, fill = billionaire_count)) +
+  geom_polygon(color = "white", linewidth = 0.15) +
+  scale_fill_gradientn(
+    colors    = c("#f7f4f0", "#f0c27f", "#e08b2e", "#c45c0a", "#7a2e00"),
+    na.value  = "#c8c4bf",          # distinctly darker gray → clearly "no data"
+    name      = "Number of\nbillionaires",
+    trans     = "log10",            # log scale: spreads out low-mid range
+    breaks    = c(1, 10, 50, 150, 500),
+    labels    = c("1", "10", "50", "150", "500+"),
+    limits    = c(1, 600),
+    guide     = guide_colorbar(
+      barwidth       = 12,
+      barheight      = 0.5,
+      title.position = "top",
+      title.hjust    = 0.5
+    )
+  ) +
+  coord_map("mollweide") +
+  labs(
+    title    = "The Geography of Billionaire Wealth",
+    subtitle = "Total billionaires produced per country, 1996–2014 | Forbes World's Billionaires",
+    caption  = "Source: CORGIS Billionaires Dataset (Peterson Institute for International Economics)\nGray regions indicate no data available. Color scale is logarithmic."
+  ) +
+  theme_void(base_family = "serif") +
+  theme(
+    plot.title    = element_text(size = 18, face = "bold",   hjust = 0.5,
+                                 margin = margin(b = 6)),
+    plot.subtitle = element_text(size = 11, color = "#666666", hjust = 0.5,
+                                 margin = margin(b = 12)),
+    plot.caption  = element_text(size = 8,  color = "#999999", hjust = 1,
+                                 margin = margin(t = 10)),
+    legend.position = "bottom",
+    legend.title    = element_text(size = 9,  face = "bold"),
+    legend.text     = element_text(size = 8),
+    plot.margin     = margin(10, 20, 10, 20),
+    plot.background = element_rect(fill = "#fdfaf6", color = NA)
+  )
+```
 
 ## Visualization 2 — Lollipop Chart: Self-Made vs. Inherited by Region
 ```{r,fig.width=10, fig.height=6}
@@ -308,7 +440,6 @@ v2_data <- dbGetQuery(con, "
     AND inherited IS NOT NULL AND inherited != ''
   GROUP BY region, wealth_origin
 ")
-
 v2_wide <- v2_data |>
   tidyr::pivot_wider(
     id_cols     = region,
