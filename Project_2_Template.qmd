@@ -357,6 +357,9 @@ query8
 ### ---------------------------------------------------------------------------
 # Creating data visualizations
 
+
+
+
 ## Visualization 1  — World Choropleth: Billionaires Per Country
 ```{r}
 v1_data <- dbGetQuery(con, "
@@ -421,6 +424,127 @@ ggplot(map_data_joined, aes(x = long, y = lat, group = group, fill = billionaire
   )
 ```
 
+## Visualization 2 — Lollipop Chart: Self-Made vs. Inherited by Region
+```{r,fig.width=10, fig.height=6}
+v2_data <- dbGetQuery(con, "
+  SELECT
+    region,
+    CASE
+      WHEN inherited = 'not inherited' THEN 'Self-Made'
+      ELSE 'Inherited'
+    END                          AS wealth_origin,
+    COUNT(*)                     AS billionaire_count,
+    ROUND(AVG(worth_billions),2) AS avg_worth
+  FROM billionaires
+  WHERE region    IS NOT NULL AND region    != ''
+    AND inherited IS NOT NULL AND inherited != ''
+  GROUP BY region, wealth_origin
+")
+v2_wide <- v2_data |>
+  tidyr::pivot_wider(
+    id_cols     = region,
+    names_from  = wealth_origin,
+    values_from = billionaire_count,
+    values_fill = 0
+  ) |>
+  filter(!is.na(region) & region != "" & region != "0") |>
+  mutate(
+    total        = `Self-Made` + Inherited,
+    pct_selfmade = round(`Self-Made` / total * 100, 1)
+  ) |>
+  arrange(total)
+
+v2_long <- v2_wide |>
+  tidyr::pivot_longer(
+    cols      = c(`Self-Made`, Inherited),
+    names_to  = "wealth_origin",
+    values_to = "count"
+  ) |>
+  mutate(region = factor(region, levels = v2_wide$region))
+
+p2 <- ggplot(v2_wide, aes(y = factor(region, levels = v2_wide$region))) +
+  geom_segment(
+    aes(x = Inherited, xend = `Self-Made`, yend = region),
+    color     = "#cccccc",
+    linewidth = 1.2
+  ) +
+  geom_point(
+    aes(x = Inherited),
+    color = "#c45c0a",
+    size  = 5,
+    alpha = 0.9
+  ) +
+  geom_point(
+    aes(x = `Self-Made`),
+    color = "#2a6496",
+    size  = 5,
+    alpha = 0.9
+  ) +
+  geom_text(
+  aes(x = Inherited, label = Inherited),
+  nudge_x  = -18,       # push inherited label LEFT of its dot
+  nudge_y  = 0,
+  size     = 3,
+  color    = "#c45c0a",
+  fontface = "bold"
+) +
+geom_text(
+  aes(x = `Self-Made`, label = `Self-Made`),
+  nudge_x  = 18,        # push self-made label RIGHT of its dot
+  nudge_y  = 0,
+  size     = 3,
+  color    = "#2a6496",
+  fontface = "bold"
+) +
+  annotate("point", x = 500, y = 8.0, color = "#c45c0a", size = 4) +
+  annotate("text",  x = 515, y = 8.0, label = "Inherited",
+           hjust = 0, size = 3.5, color = "#c45c0a") +
+  annotate("point", x = 500, y = 7.5, color = "#2a6496", size = 4) +
+  annotate("text",  x = 515, y = 7.5, label = "Self-made",
+           hjust = 0, size = 3.5, color = "#2a6496") +
+annotate("text",
+         x        = 640, y = 5.8,       # was y = 7.6, now below the legend
+         label    = "North America has the\nlargest self-made gap",
+         hjust    = 1,
+         size     = 2.8,
+         color    = "#555555",
+         fontface = "italic") +
+  scale_x_continuous(
+    expand = expansion(mult = c(0.02, 0.22))
+  ) +
+  scale_y_discrete(
+    expand = expansion(add = c(0.8, 1.2))
+  ) +
+  labs(
+    title    = "Hustle vs. Inheritance: Billionaire Wealth Origins by Region",
+    subtitle = "Number of self-made vs. inherited billionaires per world region, 1996–2014",
+    x        = "Number of billionaires",
+    y        = NULL,
+    caption  = "Source: CORGIS Billionaires Dataset (Peterson Institute for International Economics)"
+  ) +
+  theme_minimal(base_family = "serif") +
+  theme(
+    plot.title         = element_text(size = 16, face = "bold",    margin = margin(b = 6)),
+    plot.subtitle      = element_text(size = 10, color = "#666666", margin = margin(b = 14)),
+    plot.caption       = element_text(size = 8,  color = "#999999", hjust = 1),
+    axis.text.y        = element_text(size = 10, color = "#333333"),
+    axis.text.x        = element_text(size = 9,  color = "#666666"),
+    panel.grid.major.y = element_blank(),
+    panel.grid.major.x = element_line(color = "#eeeeee", linewidth = 0.5),
+    panel.grid.minor   = element_blank(),
+    plot.background    = element_rect(fill = "#fdfaf6", color = NA),
+    plot.margin        = margin(15, 60, 10, 15)
+  )
+
+ggsave(
+  "viz2_lollipop.png",
+  plot   = p2,
+  width  = 10,
+  height = 6,
+  dpi    = 300,
+  bg     = "#fdfaf6"
+)
+```
 
 
 ### ---------------------------------------------------------------------------
