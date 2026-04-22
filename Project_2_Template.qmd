@@ -533,10 +533,9 @@ annotate("text",
     panel.grid.major.x = element_line(color = "#eeeeee", linewidth = 0.5),
     panel.grid.minor   = element_blank(),
     plot.background    = element_rect(fill = "#fdfaf6", color = NA),
-    plot.margin        = margin(15, 60, 10, 15)
+     plot.margin        = margin(15, 20, 20, 15)
   )
-
-ggsave(
+  ggsave(
   "viz2_lollipop.png",
   plot   = p2,
   width  = 10,
@@ -545,6 +544,92 @@ ggsave(
   bg     = "#fdfaf6"
 )
 ```
+
+ ## Visualization 3  — Bar Chart: Top Industries by Total Wealth
+```{r}
+#| fig-width: 11
+#| fig-height: 7
+#| warning: false
+
+library(forcats)
+library(scales)
+
+v3_data <- dbGetQuery(con, "
+  SELECT
+    industry,
+    COUNT(*)                       AS billionaire_count,
+    ROUND(SUM(worth_billions), 1)  AS total_worth_billions,
+    ROUND(AVG(worth_billions), 2)  AS avg_worth_billions
+  FROM billionaires
+  WHERE industry IS NOT NULL
+    AND industry != ''
+    AND industry != 'umbrella'
+  GROUP BY industry
+  ORDER BY total_worth_billions DESC
+  LIMIT 10
+")
+
+v3_data <- v3_data |>
+  mutate(industry = fct_reorder(industry, total_worth_billions))
+
+avg_midpoint <- (max(v3_data$avg_worth_billions) + min(v3_data$avg_worth_billions)) / 2
+
+p3 <- ggplot(v3_data, aes(x = total_worth_billions, y = industry)) +
+  geom_col(
+    aes(fill = avg_worth_billions),
+    width       = 0.65,
+    show.legend = TRUE
+  ) +
+
+  geom_text(
+    aes(label = paste0("$", scales::comma(total_worth_billions), "B")),
+    hjust    = -0.1,
+    size     = 3.4,
+    color    = "#333333",
+    fontface = "bold"
+  ) +
+ 
+  geom_text(
+    aes(
+      label = paste0(billionaire_count, " billionaires"),
+     
+      color = ifelse(avg_worth_billions >= avg_midpoint, "white", "#444444")
+    ),
+    hjust    = 1.08,
+    size     = 3,
+    fontface = "italic"
+  ) +
+  scale_color_identity() +   
+  scale_fill_gradientn(
+    colors = c("#aed6f1", "#2980b9", "#1a5276"),
+    
+    name   = "Avg. worth per\nbillionaire ($B)"
+  ) +
+  scale_x_continuous(
+    labels = dollar_format(suffix = "B", prefix = "$"),
+    expand = expansion(mult = c(0, 0.18))  # slightly more room for end labels
+  ) +
+  labs(
+    title    = "Where Billionaire Wealth Is Built",
+    
+    subtitle = "Top 10 industries by total accumulated wealth, 1996–2014",
+    x        = "Total billionaire wealth (USD billions)", 
+    legend.position    = "right",
+    legend.margin      = margin(0, 0, 0, -10),
+    legend.title       = element_text(size = 9, face = "bold"),
+    legend.text        = element_text(size = 8),
+     plot.margin        = margin(15, 60, 10, 15)
+  )
+
+   
+   
+
+ggsave(
+  "viz3_bars.png",
+  plot   = p3,
+  width  = 11,
+  height = 7,
+  ```
 
 
 ### ---------------------------------------------------------------------------
