@@ -236,10 +236,73 @@ query6 <- dbGetQuery(con, "
 query6
 ```
 
-so this is how it is happening
+
 ### ---------------------------------------------------------------------------
 # Creating data visualizations
 
+## Visualization 1  — World Choropleth: Billionaires Per Country
+```{r}
+v1_data <- dbGetQuery(con, "
+  SELECT
+    country,
+    COUNT(*) AS billionaire_count
+  FROM billionaires
+  WHERE country IS NOT NULL AND country != ''
+  GROUP BY country
+  ORDER BY billionaire_count DESC
+")
+
+world_map <- map_data("world") |>
+  mutate(region = case_when(
+    region == "USA"            ~ "United States",
+    region == "UK"             ~ "United Kingdom",
+    region == "South Korea"    ~ "South Korea",
+    region == "Czech Republic" ~ "Czech Republic",
+    region == "Russia"         ~ "Russia",
+    TRUE                       ~ region
+  ))
+
+map_data_joined <- world_map |>
+  left_join(v1_data, by = c("region" = "country"))
+
+ggplot(map_data_joined, aes(x = long, y = lat, group = group, fill = billionaire_count)) +
+  geom_polygon(color = "white", linewidth = 0.15) +
+  scale_fill_gradientn(
+    colors    = c("#f7f4f0", "#f0c27f", "#e08b2e", "#c45c0a", "#7a2e00"),
+    na.value  = "#c8c4bf",          # distinctly darker gray → clearly "no data"
+    name      = "Number of\nbillionaires",
+    trans     = "log10",            # log scale: spreads out low-mid range
+    breaks    = c(1, 10, 50, 150, 500),
+    labels    = c("1", "10", "50", "150", "500+"),
+    limits    = c(1, 600),
+    guide     = guide_colorbar(
+      barwidth       = 12,
+      barheight      = 0.5,
+      title.position = "top",
+      title.hjust    = 0.5
+    )
+  ) +
+  coord_map("mollweide") +
+  labs(
+    title    = "The Geography of Billionaire Wealth",
+    subtitle = "Total billionaires produced per country, 1996–2014 | Forbes World's Billionaires",
+    caption  = "Source: CORGIS Billionaires Dataset (Peterson Institute for International Economics)\nGray regions indicate no data available. Color scale is logarithmic."
+  ) +
+  theme_void(base_family = "serif") +
+  theme(
+    plot.title    = element_text(size = 18, face = "bold",   hjust = 0.5,
+                                 margin = margin(b = 6)),
+    plot.subtitle = element_text(size = 11, color = "#666666", hjust = 0.5,
+                                 margin = margin(b = 12)),
+    plot.caption  = element_text(size = 8,  color = "#999999", hjust = 1,
+                                 margin = margin(t = 10)),
+    legend.position = "bottom",
+    legend.title    = element_text(size = 9,  face = "bold"),
+    legend.text     = element_text(size = 8),
+    plot.margin     = margin(10, 20, 10, 20),
+    plot.background = element_rect(fill = "#fdfaf6", color = NA)
+  )
+```
 
 
 
