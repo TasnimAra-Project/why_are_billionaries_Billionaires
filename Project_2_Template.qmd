@@ -6,11 +6,19 @@ author: "Group Members: Tasnim  & Tahana"
 
 # Project Overview
 
-This project investigates global billionaire wealth using a relational database built in DuckDB. We explore three core questions:
 
-1. Which countries produce the most billionaires — and does national GDP explain it?
-2. Does wealth origin (self-made vs. inherited) vary by region and industry?
-3. How do gender and age differ between self-made and inherited billionaires?
+If money doesn’t buy happiness, why are billionaires still winning? Let’s break it down.
+This project explores global billionaire wealth using a structured database built in DuckDB, focusing on three key questions:
+
+1. **Where do billionaires come from?**
+We analyze which countries produce the most billionaires and examine whether a country’s GDP plays a role in that.
+2. **How is wealth created?**
+We compare self-made vs. inherited wealth across different regions and industries to see if opportunity or legacy matters more.
+3. **Who becomes a billionaire?**
+We study differences in gender and age between self-made and inherited billionaires to understand who is most likely to build or inherit extreme wealth.
+
+Simple idea: not just who is rich, but why they are rich.
+
 
 ```{r setup}
 #| message: false
