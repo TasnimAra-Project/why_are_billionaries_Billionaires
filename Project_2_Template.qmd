@@ -544,7 +544,9 @@ annotate("text",
   bg     = "#fdfaf6"
 )
 ```
+
 ## Visualization 3  — Bar Chart: Top Industries by Total Wealth
+
 ```{r}
 #| fig-width: 11
 #| fig-height: 7
@@ -628,10 +630,11 @@ ggsave(
   plot   = p3,
   width  = 11,
   height = 7,
-   dpi    = 300,
+  dpi    = 300,
   bg     = "#fdfaf6"
 )
 ```
+
 
 ## Visualization 4  — Scatter Plot: GDP Per Capita vs. Billionaire Count
 ```{r}
