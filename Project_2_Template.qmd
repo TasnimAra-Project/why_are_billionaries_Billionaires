@@ -1,28 +1,24 @@
 ---
-title: "Project 2"
+title: "Born Rich or Built Rich?"
 format: pdf
 author: "Group Members: Tasnim  & Tahana"
 ---
 
 # Project Overview
 
-This project investigates global billionaire wealth using a relational database
-built in DuckDB. We explore three core questions:
+This project investigates global billionaire wealth using a relational database built in DuckDB. We explore three core questions:
 
 1. Which countries produce the most billionaires — and does national GDP explain it?
 2. Does wealth origin (self-made vs. inherited) vary by region and industry?
 3. How do gender and age differ between self-made and inherited billionaires?
+
 ```{r setup}
 #| message: false
 #| warning: false
 #| include: false
-library(tidyverse)
 
-
-# install and load more packages if required
-# install.packages("package_name")
-# library(package_name)
 #install.packages("tidyr")
+library(tidyverse)
 library(duckdb)   
 library(dplyr)    
 library(ggplot2)  
@@ -32,19 +28,26 @@ library(DBI)
 ### ---------------------------------------------------------------------------
 # Accessing data
 
-
 ```{r}
+#Read all three CSV files into R as data frames
+
 billionaires_raw <- read.csv("billionaires.csv")
 forbes_2023_raw  <- read.csv("Billionaires Statistics Dataset.csv")
 countries   <- read.csv("Countries.csv")
 ```
 
+### ---------------------------------------------------------------------------
+# Designing the database
+
 ```{r}
+#Create an Empty DuckDB Database
+
 con <- dbConnect(duckdb::duckdb(), dbdir = "billionaires_db.duckdb")
 ```
 
-
 ```{r}
+#Clean column names
+
 billionaires <- billionaires_raw |>
   select(
     name,
@@ -66,6 +69,7 @@ billionaires <- billionaires_raw |>
     wealth_category      = wealth.how.category,
     from_emerging_market = wealth.how.from.emerging
   )
+
 forbes_2023 <- forbes_2023_raw |>
   select(
     rank,
@@ -83,19 +87,23 @@ forbes_2023 <- forbes_2023_raw |>
   )
 ```
 
-
-
 ```{r}
+# Write each cleaned data frame as a table inside the DuckDB database
+
 dbWriteTable(con, "billionaires", billionaires, overwrite = TRUE)
 dbWriteTable(con, "forbes_2023",  forbes_2023,  overwrite = TRUE)
 dbWriteTable(con, "countries",    countries,    overwrite = TRUE)
 ```
 
 ```{r}
+#List all tables inside the database
+
 dbListTables(con)
 ```
 
 ```{r}
+#Check row counts for each table
+
 dbGetQuery(con, "
   SELECT 'billionaires' AS table_name, COUNT(*) AS row_count FROM billionaires
   UNION ALL
@@ -106,6 +114,8 @@ dbGetQuery(con, "
 ```
 
 ```{r}
+#Preview the first 5 rows of each table
+
 dbGetQuery(con, "SELECT * FROM billionaires LIMIT 5")
 dbGetQuery(con, "SELECT * FROM forbes_2023  LIMIT 5")
 dbGetQuery(con, "SELECT * FROM countries    LIMIT 5")
@@ -116,18 +126,11 @@ dbDisconnect(con, shutdown = TRUE)
 ```
 
 ### ---------------------------------------------------------------------------
-# Designing the database
-
-
-
-
-### ---------------------------------------------------------------------------
 # Querying data using SQL
 
 ## Query 1 — Which Countries Produce the Most Billionaires?
-This query counts how many billionaires each country has produced across all
-years in the dataset, then ranks them from highest to lowest. We use RANK()
-as a window function to assign a rank based on billionaire count.
+This query counts how many billionaires each country has produced across all years in the dataset, then ranks them from highest to lowest. We use RANK() as a window function to assign a rank based on billionaire count.
+
 ```{r}
 query1 <- dbGetQuery(con, "
   SELECT
@@ -145,11 +148,15 @@ query1 <- dbGetQuery(con, "
 ")
 query1
 ```
+**Finding:**
+The United States isn't just winning — it's playing a completely different game. With 903 billionaires produced between 1996 and 2014, the US has nearly six times more than Germany in second place (160), and almost six times more than China in third (153). If billionaire production were a sport, everyone else would be competing for second place.
+But raw count isn't the whole story. Germany actually beats the US on average worth per billionaire — $4.19B$ vs $3.92B$ — meaning German billionaires tend to be individually richer even though there are far fewer of them. France ($4.68B$) and Hong Kong ($4.39B$) show the same pattern: smaller clubs, wealthier members.
+China's position is particularly interesting. It ranks third in billionaire count but its average worth of $2.46B$ is one of the lowest in the top 10 — suggesting China produced a large volume of billionaires during this period who were, relatively speaking, just getting started. Given China's explosive economic growth after 2000, many of these fortunes were likely still being built when the dataset ends in 2014.
+At the bottom of the top 20, countries like Turkey ($2.04B$ average), Indonesia ($2.60B$), and South Korea ($2.41B$) show emerging economies beginning to generate serious wealth.
+The overall picture is clear: the United States dominates in volume, Europe dominates in individual wealth, and Asia is the story of rapid growth.
+
 ## Query 2 — Self-Made vs. Inherited Wealth by Region
-This query breaks down billionaires by whether their wealth was inherited or
-self-made, grouped by world region. We calculate the average net worth and
-total count for each combination to see which regions produce more
-inherited vs. entrepreneurial wealth.
+This query breaks down billionaires by whether their wealth was inherited or self-made, grouped by world region. We calculate the average net worth and total count for each combination to see which regions produce more inherited vs. entrepreneurial wealth.
 
 ```{r}
 query2 <- dbGetQuery(con, "
@@ -165,6 +172,7 @@ query2 <- dbGetQuery(con, "
     )                                     AS pct_of_region
   FROM billionaires
   WHERE region   IS NOT NULL
+  AND region != '0'
     AND inherited IS NOT NULL
     AND inherited != ''
   GROUP BY region, inherited
@@ -172,14 +180,19 @@ query2 <- dbGetQuery(con, "
 ")
 
 query2
-
 ```
+**Finding:**
+The age-old question — did they earn it or inherit it? The data has answers, and they're surprisingly different depending on where in the world you look.
+North America is the land of the self-made. Nearly 66% of North American billionaires built their wealth from scratch, with 654 self-made billionaires generating $2,391B$ in total wealth. But here's the twist — the 195 who inherited from their fathers average $4.65B$ each, compared to $3.66B for the self-made crowd. Old money, it turns out, is still very good money.
+East Asia tells a hustle story. Over 76% of East Asian billionaires are self-made — the highest entrepreneurial rate among major regions. China, Japan, and South Korea drove an era of first-generation wealth creation that the data captures clearly. The father-inherited group in East Asia averages $3.59B$, notably higher than the self-made average of $2.83B$, suggesting family businesses that were passed down tend to be the larger, more established ones.
+Europe is where old money lives. Europe has the most balanced split — about 59% self-made and 41% inherited across various generations. What stands out is Europe's spouse/widow category, which averages $5.01B$ per person — the highest of any group in any region. European dynastic wealth runs deep, and when it's passed through marriage it tends to be the largest fortunes of all. Third and fourth generation billionaires in Europe are also notably common compared to other regions, with 62 third-generation and 47 fourth-generation entries.
+The Middle East keeps it in the family. With 57% self-made and 37% inherited from fathers, the Middle East shows a strong family business culture. The relatively small number of third-generation or longer entries suggests that most of this wealth is still relatively young — concentrated in the first or second generation.
+Latin America and South Asia lean self-made but inheritance runs close behind. Latin America sits at 49% self-made vs 36% father-inherited — the closest split of any region, suggesting a strong culture of family-run empires being passed down. South Asia tells a similar story with 67% self-made, but the 12 father-inherited billionaires average a hefty $4.48B$ — nearly $1.5B$ more than the self-made average.
+Sub-Saharan Africa is small but striking. Only 20 billionaires total, but 65% are self-made and they average $4.05B$ each — higher than the self-made average in North America. Africa's billionaire class is small, young, and building fast.
+The bottom line: self-made billionaires dominate every region of the world — but inherited billionaires are almost always individually wealthier. Building it yourself gets you in the club. Inheriting it tends to mean a bigger seat at the table.
 
 ## Query 3 — Top 5 Industries by Total Billionaire Wealth
-This query identifies which industries have generated the most total billionaire
-wealth across the dataset. We use SUM to aggregate worth, then filter to the
-top 5 using LIMIT. We also include average worth and count to show whether
-an industry is dominant because of many billionaires or a few ultra-wealthy ones.
+This query identifies which industries have generated the most total billionaire wealth across the dataset. We use SUM to aggregate worth, then filter to the top 5 using LIMIT. We also include average worth and count to show whether an industry is dominant because of many billionaires or a few ultra-wealthy ones.
 
 ```{r}
 query3 <- dbGetQuery(con, "
@@ -200,11 +213,18 @@ query3 <- dbGetQuery(con, "
 
 query3
 ```
+**Finding:**
+If you want to become a billionaire, what field should you go into? The data from 1996–2014 gives a pretty clear answer — and some of it might surprise you.
+Consumer goods is the undisputed champion. With 471 billionaires generating $1,756.3B$ in total wealth, this industry sits comfortably at the top. These are the people selling you food, clothing, and everyday products. It turns out that selling things billions of people buy every single day is an extremely reliable path to extreme wealth.
+Retail and restaurants are not far behind. 281 billionaires generated $1,161.3B$ in total wealth, with an average of $4.13B$ per person which is actually higher than consumer goods. This is the industry of people who figured out scale. Build the right model, replicate it everywhere, and the money follows.
+Technology is where the biggest individual fortunes live. Tech has fewer billionaires than consumer or retail, but its average worth of $4.88B is the highest of any industry here. Tech does not just create lots of billionaires. It creates the wealthiest ones.
+Media is the quiet overachiever. 219 billionaires, $852.5B$ in total wealth, and a max worth of $72B$ which is second only to tech. Media moguls build empires that last decades, which explains why the fortunes at the very top are so large.
+Real estate is steady but not spectacular. It produces a lot of billionaires but the average worth of $3.01B$ is the lowest in this group. Real estate wealth builds slowly and steadily over time rather than through explosive growth.
+The simple takeaway: consumer goods and retail create the most billionaires. Technology creates the richest ones.
+
 ## Query 4 — JOIN: Does a Country's GDP Predict Its Billionaire Count?
-This is our JOIN query. We join the `billionaires` table with the `countries`
-lookup table on the country name to bring in GDP per capita and continent.
-This lets us ask: do wealthier countries (by GDP per capita) produce more
-billionaires, or is raw economic size what matters?
+This is our JOIN query. We join the `billionaires` table with the `countries` lookup table on the country name to bring in GDP per capita and continent. This lets us ask: do wealthier countries (by GDP per capita) produce more billionaires, or is raw economic size what matters?
+
 ```{r}
 query4 <- dbGetQuery(con, "
   SELECT
@@ -230,13 +250,17 @@ query4 <- dbGetQuery(con, "
 ")
 query4
 ```
+**Finding:**
+Does living in a richer country mean more billionaires are produced there? The answer is yes, but with some very interesting exceptions.
+The United States makes the strongest case. With a GDP per capita of $76,399$ and 903 billionaires generating $3,542.1B$ in total wealth, no country comes close. It is the clearest example of a high GDP country that also produces extreme individual wealth at scale.
+But GDP alone does not tell the whole story. China has a GDP per capita of just $12,556$ yet produced 153 billionaires. Russia is similar at $12,195$ with 119 billionaires. Meanwhile Switzerland, one of the richest countries in the world at $93,720 GDP per capita, produced only 51. High national income does not automatically mean more billionaires.
+Sweden is the most striking outlier. Only 27 billionaires, but an average worth of $6.10B$ each — the highest in the entire top 25. Swedish billionaires are rare, but when Sweden produces one, they tend to be extraordinarily wealthy.
+Singapore tells the opposite story. The highest GDP per capita in the dataset at $82,808$, yet only 26 billionaires averaging $2.63B$ each. Singapore's wealth is broadly distributed across its population rather than concentrated at the very top.
+Emerging economies prove that opportunity beats income. India has a GDP per capita of just $2,389$ yet produced 63 billionaires. Indonesia, Thailand, and Brazil tell similar stories — not wealthy on average, but fast-growing enough to create pockets of extreme wealth.
+The bottom line: the countries that produce the most billionaires tend to be large economies with open markets. The countries that produce the wealthiest individual billionaires tend to be places where a single company can achieve global scale.
 
 ## Query 5 — Gender Gap in Billionaire Wealth
-
-This query compares male vs. female billionaires across three dimensions:
-how many there are, how much they are worth on average, and what share of
-total billionaire wealth each gender controls. The wealth share column
-reveals the true scale of the gender gap beyond just headcount.
+This query compares male vs. female billionaires across three dimensions: how many there are, how much they are worth on average, and what share of total billionaire wealth each gender controls. The wealth share column reveals the true scale of the gender gap beyond just headcount.
 
 ```{r}
 query5 <- dbGetQuery(con, "
@@ -262,12 +286,15 @@ query5 <- dbGetQuery(con, "
 
 query5
 ```
+**Finding:**
+The numbers here are simple. Out of 2,580 billionaires in the dataset, only 249 are women. That is less than 1 in 10.
+But count is not even the worst part. Men control 89.56% of all billionaire wealth — nearly $8,187.3B$ compared to women's $951B$. 
+There is one small twist worth noting. Female billionaires actually average slightly more per person — $3.82B$ versus $3.52B$ for men. 
+The married couple category is almost too small to mention — just 3 entries averaging $1.30B$ each — but it is a reminder that some fortunes are genuinely shared and the dataset tries to capture that.
+The bottom line: 90% male, 90% of the wealth. The billionaire world between 1996 and 2014 was overwhelmingly a men's club, and the data leaves no room for debate on that point.
 
 ## Query 6 — Does Inheritance Affect When You Become a Billionaire?
-This query compares the average and median age of billionaires who inherited
-their wealth versus those who built it themselves. We use a CASE statement to
-simplify the `inherited` column (which has multiple values like "father",
-"spouse", "3rd generation") into a clean binary: inherited vs. self-made.
+This query compares the average and median age of billionaires who inherited their wealth versus those who built it themselves. We use a CASE statement to simplify the `inherited` column (which has multiple values like "father", "spouse", "3rd generation") into a clean binary: inherited vs. self-made.
 ```{r}
 query6 <- dbGetQuery(con, "
   SELECT
@@ -291,12 +318,16 @@ query6 <- dbGetQuery(con, "
 
 query6
 ```
-## Query 7 — How Has the Number of Billionaires Changed Over Time?
+**Finding:**
+If you inherit your wealth, do you get rich younger? Surprisingly, not really.
+Self-made billionaires average 62.5 years old — actually younger than those who inherited from a father (63.4) or a spouse/widow (69.7). 
+The spouse/widow group is the oldest and the richest. At an average age of 69.7 and an average worth of $5.09B, this group likely reflects older individuals who inherited late in life after the death of an already very wealthy partner. They did not build it and did not receive it young — they inherited it at the finish line.
+The youngest billionaires come from the longest dynasties. The 5th generation or longer category has a youngest entry of just 12 years old — someone who was born into so much wealth that they were already counted as a billionaire before they were a teenager.
+Self-made billionaires are the largest group by far — 1,466 people — and their age range runs from 29 to 96, showing that building your own fortune is possible at almost any stage of life.
+The bottom line: inheritance does not make you significantly younger when you hit billionaire status. What it does is almost guarantee you get there — the only question is how much you start with.
 
-This query tracks billionaire count and total wealth year by year, revealing
-how the billionaire class has grown (or contracted) across different economic
-eras. We also calculate year-over-year growth using LAG() to compare each
-year to the previous one.
+## Query 7 — How Has the Number of Billionaires Changed Over Time?
+This query tracks billionaire count and total wealth year by year, revealing how the billionaire class has grown (or contracted) across different economic eras. We also calculate year-over-year growth using LAG() to compare each year to the previous one.
 ```{r}
 query7 <- dbGetQuery(con, "
   SELECT
@@ -318,15 +349,16 @@ query7 <- dbGetQuery(con, "
 
 query7
 ```
+**Finding:**
+The billionaire class did not just grow between 1996 and 2014 — it exploded.
+In 1996 there were 423 billionaires holding a combined $1,049.5B$ in wealth, with an average worth of $2.48B$ per person. Already an extraordinary concentration of wealth, but modest compared to what came next.
+By 2001 the count had jumped to 538 — an increase of 115 billionaires, or 27.2% growth in just five years. Total wealth grew to $1,728.6B$ and the average worth per billionaire rose to $3.21B$. 
+By 2014 the numbers are staggering. 1,653 billionaires holding $6,454.4B$ in total wealth — nearly four times the number from 1996 and more than six times the total wealth. That is an increase of 1,115 billionaires from 2001 alone, a 207.2% jump. The average worth per person also rose to $3.90B, meaning not only were there far more billionaires but each one was individually richer too.
+One important note: this dataset only captures three snapshot years — 1996, 2001, and 2014 — rather than every year in between. The growth between 2001 and 2014 covers a 13 year span that includes the 2008 financial crisis, which temporarily wiped out many large fortunes before they recovered and surpassed previous highs.
+The bottom line: in less than two decades the billionaire population nearly quadrupled and their collective wealth grew sixfold. Extreme wealth is not just persisting — it is compounding faster than almost anything else in the global economy.
 
 ## Query 8 — JOIN: High GDP Countries With Surprisingly Few Billionaires
-
-This is our second JOIN query. We join `billionaires` with `countries` to find
-nations that are economically wealthy (high GDP per capita) but have produced
-very few billionaires. These are the "underperformers" — countries where
-national wealth has not translated into extreme individual wealth concentration.
-We define high GDP as above $25,000 per capita and few billionaires as fewer
-than 10 across all years.
+This is our second JOIN query. We join `billionaires` with `countries` to find nations that are economically wealthy (high GDP per capita) but have produced very few billionaires. These are the "underperformers" — countries where national wealth has not translated into extreme individual wealth concentration. We define high GDP as above $25,000 per capita and few billionaires as fewer than 10 across all years.
 
 ```{r}
 query8 <- dbGetQuery(con, "
@@ -349,16 +381,16 @@ query8 <- dbGetQuery(con, "
 
 query8
 ```
-
-
-
-
+**Finding:**
+Some of the richest countries in the world have almost no billionaires. That is not a mistake — it is one of the most interesting findings in this entire dataset.
+Monaco sits at the very top with a GDP per capita of $234,317$ — the highest in the dataset by a wide margin — yet only 3 billionaires. Liechtenstein follows at $168,146$ with just 2.
+Luxembourg, Qatar, Iceland and San Marino produced zero billionaires despite GDP per capita figures ranging from $76,000$ to $135,000$. These are genuinely wealthy nations where prosperity is broadly shared across the population rather than sitting at the extreme top. 
+The most interesting case is Ireland. With a GDP per capita of $102,508$ and 8 billionaires generating $30.5B$ in total wealth, Ireland comes closest to the threshold.
+The UAE and Kuwait stand out in the Middle East. Both have high GDPs driven by oil wealth, yet produced only 5 and 7 billionaires respectively. O
+The bottom line: high GDP per capita and high billionaire counts are not the same thing. Billionaires are a product of specific conditions — large markets, private enterprise, and systems that allow wealth to concentrate at the very top.
 
 ### ---------------------------------------------------------------------------
 # Creating data visualizations
-
-
-
 
 ## Visualization 1  — World Choropleth: Billionaires Per Country
 ```{r}
@@ -389,9 +421,9 @@ ggplot(map_data_joined, aes(x = long, y = lat, group = group, fill = billionaire
   geom_polygon(color = "white", linewidth = 0.15) +
   scale_fill_gradientn(
     colors    = c("#f7f4f0", "#f0c27f", "#e08b2e", "#c45c0a", "#7a2e00"),
-    na.value  = "#c8c4bf",          # distinctly darker gray → clearly "no data"
+    na.value  = "#c8c4bf",          
     name      = "Number of\nbillionaires",
-    trans     = "log10",            # log scale: spreads out low-mid range
+    trans     = "log10",            
     breaks    = c(1, 10, 50, 150, 500),
     labels    = c("1", "10", "50", "150", "500+"),
     limits    = c(1, 600),
@@ -482,7 +514,7 @@ p2 <- ggplot(v2_wide, aes(y = factor(region, levels = v2_wide$region))) +
   ) +
   geom_text(
   aes(x = Inherited, label = Inherited),
-  nudge_x  = -18,       # push inherited label LEFT of its dot
+  nudge_x  = -18,       
   nudge_y  = 0,
   size     = 3,
   color    = "#c45c0a",
@@ -490,7 +522,7 @@ p2 <- ggplot(v2_wide, aes(y = factor(region, levels = v2_wide$region))) +
 ) +
 geom_text(
   aes(x = `Self-Made`, label = `Self-Made`),
-  nudge_x  = 18,        # push self-made label RIGHT of its dot
+  nudge_x  = 18,        
   nudge_y  = 0,
   size     = 3,
   color    = "#2a6496",
@@ -503,7 +535,7 @@ geom_text(
   annotate("text",  x = 515, y = 7.5, label = "Self-made",
            hjust = 0, size = 3.5, color = "#2a6496") +
 annotate("text",
-         x        = 640, y = 5.8,       # was y = 7.6, now below the legend
+         x        = 640, y = 5.8,       
          label    = "North America has the\nlargest self-made gap",
          hjust    = 1,
          size     = 2.8,
@@ -608,7 +640,7 @@ p3 <- ggplot(v3_data, aes(x = total_worth_billions, y = industry)) +
   ) +
   scale_x_continuous(
     labels = dollar_format(suffix = "B", prefix = "$"),
-    expand = expansion(mult = c(0, 0.18))  # slightly more room for end labels
+    expand = expansion(mult = c(0, 0.18))  
   ) +
   labs(
     title    = "Where Billionaire Wealth Is Built",
@@ -733,7 +765,7 @@ p4 <- ggplot(v4_labeled,
   scale_size_continuous(
     range  = c(2, 14),
     name   = "Total wealth\n(USD billions)",
-    breaks = c(500, 1000, 2000, 3000),          # cleaner legend breaks
+    breaks = c(500, 1000, 2000, 3000),          
     labels = dollar_format(suffix = "B", prefix = "$")
   ) +
   labs(
