@@ -545,7 +545,8 @@ annotate("text",
 )
 ```
 
- ## Visualization 3  — Bar Chart: Top Industries by Total Wealth
+## Visualization 3  — Bar Chart: Top Industries by Total Wealth
+
 ```{r}
 #| fig-width: 11
 #| fig-height: 7
@@ -629,8 +630,149 @@ ggsave(
   plot   = p3,
   width  = 11,
   height = 7,
-  ```
+  dpi    = 300,
+  bg     = "#fdfaf6"
+)
+```
 
+
+## Visualization 4  — Scatter Plot: GDP Per Capita vs. Billionaire Count
+```{r}
+#| fig-width: 12
+#| fig-height: 8
+#| warning: false
+
+library(ggrepel)
+
+v4_data <- dbGetQuery(con, "
+  SELECT
+    c.country,
+    c.continent,
+    c.gdp_per_capita,
+    COUNT(b.name)                    AS billionaire_count,
+    ROUND(SUM(b.worth_billions), 1)  AS total_worth_billions
+  FROM countries c
+  LEFT JOIN billionaires b
+    ON LOWER(TRIM(c.country)) = LOWER(TRIM(b.country))
+  GROUP BY c.country, c.continent, c.gdp_per_capita
+  HAVING COUNT(b.name) > 0
+  ORDER BY billionaire_count DESC
+")
+
+
+label_countries <- c(
+  "United States", "China", "Germany", "Russia",
+  "India", "United Kingdom", "France", "Japan",
+  "Switzerland", "Singapore", "Brazil"
+)
+
+v4_labeled <- v4_data |>
+  mutate(label = ifelse(country %in% label_countries, country, NA))
+
+continent_colors <- c(
+  "Americas" = "#2a6496",
+  "Europe"   = "#c45c0a",
+  "Asia"     = "#27ae60",
+  "Africa"   = "#8e44ad",
+  "Oceania"  = "#c0392b"
+)
+
+p4 <- ggplot(v4_labeled,
+       aes(x = gdp_per_capita, y = billionaire_count, color = continent)) +
+  geom_smooth(
+    method    = "lm",
+    formula   = y ~ log(x),
+    se        = TRUE,
+    color     = "#999999",
+    fill      = "#dddddd",
+    linewidth = 0.8,
+    alpha     = 0.4
+  ) +
+  geom_point(
+    aes(size = total_worth_billions),
+    alpha  = 0.8,
+    stroke = 0.4
+  ) +
+  geom_label_repel(
+    aes(label = label),
+    size          = 3,
+    fontface      = "italic",
+    label.size    = 0.2,
+    label.padding = unit(0.2, "lines"),
+    max.overlaps  = 15,
+    show.legend   = FALSE,
+    family        = "serif",
+  
+    box.padding   = unit(0.4, "lines"),
+    point.padding = unit(0.3, "lines"),
+    min.segment.length = 0.2
+  ) +
+  
+  annotate(
+    "text",
+    x        = 55000,
+    y        = 22,
+    label    = "Singapore: high GDP,\nfewer billionaires than expected",
+    size     = 2.8,
+    color    = "#555555",
+    fontface = "italic",
+    hjust    = 0
+  ) +
+  scale_x_log10(
+  labels = function(x) paste0("$", scales::comma(x / 1000, accuracy = 1), "k"),
+  breaks = c(1000, 5000, 10000, 25000, 50000, 100000)
+) +
+  scale_y_log10(
+    labels = comma,
+    breaks = c(1, 5, 10, 50, 100, 500)
+  ) +
+  scale_color_manual(
+    values = continent_colors,
+    name   = "Continent"
+  ) +
+  scale_size_continuous(
+    range  = c(2, 14),
+    name   = "Total wealth\n(USD billions)",
+    breaks = c(500, 1000, 2000, 3000),          # cleaner legend breaks
+    labels = dollar_format(suffix = "B", prefix = "$")
+  ) +
+  labs(
+    title    = "Does National Wealth Produce Billionaires?",
+    
+    subtitle = "GDP per capita vs. billionaire count per country, both axes log-scaled",
+    x        = "GDP per capita (log scale, USD)",
+    y        = "Number of billionaires (log scale)",
+    caption  = "Source: CORGIS Billionaires Dataset & World Bank GDP estimates\nPoint size = total billionaire wealth. Trend line = log-linear fit."
+  ) +
+  theme_minimal(base_family = "serif") +
+  theme(
+    plot.title       = element_text(size = 16, face = "bold",    margin = margin(b = 6)),
+    plot.subtitle    = element_text(size = 10, color = "#666666", margin = margin(b = 14)),
+    plot.caption     = element_text(size = 8,  color = "#999999", hjust = 1),
+    axis.title       = element_text(size = 10, color = "#444444"),
+    axis.text        = element_text(size = 9,  color = "#666666"),
+    legend.position  = "right",
+    
+    legend.margin    = margin(0, 0, 0, -5),
+    legend.spacing.y = unit(0.3, "cm"),
+    legend.title     = element_text(size = 9, face = "bold"),
+    legend.text      = element_text(size = 8),
+    panel.grid.major = element_line(color = "#eeeeee", linewidth = 0.4),
+    panel.grid.minor = element_line(color = "#f5f5f5", linewidth = 0.2),
+    plot.background  = element_rect(fill = "#fdfaf6", color = NA),
+    
+    plot.margin      = margin(15, 60, 10, 15)
+  )
+
+ggsave(
+  "viz4_scatter.png",
+  plot   = p4,
+  width  = 12,
+  height = 8,
+  dpi    = 300,
+  bg     = "#fdfaf6"
+)
+```
 
 ### ---------------------------------------------------------------------------
 
